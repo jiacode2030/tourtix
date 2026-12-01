@@ -104,7 +104,7 @@ for (const [id, name] of ids) {
   }
   for (const m of t.matchAll(/<a [^>]*href="(https?:[^"]+)"/g)) {
     const href = m[1].replace(/&amp;/g, "&"); linksN++; let u; try { u = new URL(href); } catch { problems.push(`${w}: malformed link`); continue; }
-    if (/(^|[&?])(aff|affiliate|affiliate_id|irclickid|clickid|irgwc|camefrom|utm_[a-z]+)=/i.test(u.search)) problems.push(`${w}: affiliate/tracking params on ${u.hostname}`);
+    if (/(^|[&?])(aff|affiliate|affiliate_id|irclickid|clickid|irgwc|camefrom|utm_[a-z]+)=/i.test(u.search)) problems.push(`${w}: affiliate/tracking params (${[...u.searchParams.keys()].filter((k) => /^(aff|affiliate|affiliate_id|irclickid|clickid|irgwc|camefrom|utm_[a-z]+)$/i.test(k)).join(", ")}) on ${u.hostname}`);
     if (/urldefense|proofpoint/.test(u.hostname)) problems.push(`${w}: wrapped security link left in`);
     if (!OK_SELL.test(u.hostname)) odd.set(u.hostname, (odd.get(u.hostname) ?? 0) + 1);
     if (u.protocol !== "https:" && u.protocol !== "http:") problems.push(`${w}: bad link type ${u.protocol}`);

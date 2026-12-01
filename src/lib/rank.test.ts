@@ -95,6 +95,16 @@ describe("notability", () => {
     const ranked = names(rankArtists("sabrina", [withN("Sabrina Claudio", 8, 3), withN("Sabrina Carpenter", 0, 12)]));
     expect(ranked[0]).toBe("Sabrina Carpenter");
   });
+  it("keeps a widely known artist first even when a lesser act is touring heavily", () => {
+    // Winter: the star has no dates announced and thin Ticketmaster metadata,
+    // while a similarly named act has dozens of shows.
+    const ranked = names(rankArtists("sabrina", [withN("Sabrina Starke", 60, 6), withN("Sabrina Carpenter", 0, 4)]));
+    expect(ranked[0]).toBe("Sabrina Carpenter");
+  });
+  it("does not boost lookalikes of a famous name", () => {
+    const ranked = names(rankArtists("sabrina carpenter", [withN("Sabrina Carpenter Tribute", 60, 6), withN("Sabrina Carpenter", 0, 0)]));
+    expect(ranked[0]).toBe("Sabrina Carpenter");
+  });
   it("never lets fame beat a clearly better name match", () => {
     const ranked = names(rankArtists("calvin harris", [withN("Harris Brothers", 20, 12), withN("Calvin Harris", 0, 0)]));
     expect(ranked[0]).toBe("Calvin Harris");

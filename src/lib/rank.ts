@@ -1,3 +1,4 @@
+import { KNOWN_ARTISTS } from "./known-artists";
 import type { Artist } from "./types";
 
 // Ticketmaster returns matches in its own order, so "calvin" can bury Calvin
@@ -36,12 +37,18 @@ export function nameScore(query: string, name: string): number {
 
 // Touring a lot and being well known both count, so a famous artist between
 // tours still beats a small act with a similar name.
+// Widely known artists keep their place between tours: a star with no dates
+// announced still outranks a small act with a similar name that is touring.
+const WELL_KNOWN = new Set(KNOWN_ARTISTS.map(fold));
+const WELL_KNOWN_BONUS = 30; // more than any lesser act can earn by touring (28.5 at most)
+
 export function fame(a: Artist): number {
   const touring = Math.min(24, Math.log2(1 + (a.upcomingShows ?? 0)) * 4.5);
   const known = Math.min(18, (a.notability ?? 0) * 1.5);
   // The stronger signal counts fully, the weaker a little: either one alone
   // can make an artist stand out (touring a lot, or very well known).
-  return Math.max(touring, known) + 0.25 * Math.min(touring, known);
+  const base = Math.max(touring, known) + 0.25 * Math.min(touring, known);
+  return base + (WELL_KNOWN.has(fold(a.name)) ? WELL_KNOWN_BONUS : 0);
 }
 
 export function rankArtists(query: string, artists: Artist[]): Artist[] {
