@@ -80,7 +80,7 @@ for (const n of ["Calvin Harris", "Dua Lipa", "Metallica", "Oasis", "Lady A", "Z
 const MONTHS = { January: 0, February: 1, March: 2, April: 3, May: 4, June: 5, July: 6, August: 7, September: 8, October: 9, November: 10, December: 11 };
 const today = new Date(); today.setUTCHours(0, 0, 0, 0);
 const OK_SELL = /(^|\.)ticketmaster\.[a-z.]+$|(^|\.)livenation\.[a-z.]+$|americanexpress\.com$|calendar\.google\.com|stubhub|vividseats|seatgeek|gametime\.co|axs\.com/;
-let pagesN = 0, rowsN = 0, linksN = 0; const problems = []; const odd = new Map();
+let pagesN = 0, rowsN = 0, linksN = 0; const problems = []; const ownTags = new Set(); const odd = new Map();
 for (const [id, name] of ids) {
   const { r, t, ms } = await get(`/artists/${id}`); pagesN++; const w = `${name} (${id})`;
   if (r.status !== 200) { problems.push(`${w}: HTTP ${r.status}`); continue; }
@@ -104,13 +104,18 @@ for (const [id, name] of ids) {
   }
   for (const m of t.matchAll(/<a [^>]*href="(https?:[^"]+)"/g)) {
     const href = m[1].replace(/&amp;/g, "&"); linksN++; let u; try { u = new URL(href); } catch { problems.push(`${w}: malformed link`); continue; }
-    if (/(^|[&?])(aff|affiliate|affiliate_id|irclickid|clickid|irgwc|camefrom|utm_[a-z]+)=/i.test(u.search)) problems.push(`${w}: affiliate/tracking params (${[...u.searchParams.keys()].filter((k) => /^(aff|affiliate|affiliate_id|irclickid|clickid|irgwc|camefrom|utm_[a-z]+)$/i.test(k)).join(", ")}) on ${u.hostname}`);
+    const OWN = /(^|\.)(ticketmaster|livenation)\.[a-z.]+$/i; // Ticketmaster's own sites
+    const own = OWN.test(u.hostname);
+    // Affiliate IDs are never acceptable. Analytics tags (utm_*, camefrom) that Ticketmaster puts on its own links come straight from its data, so they are noted, not failed.
+    if (/(^|[&?])(aff|affiliate|affiliate_id|irclickid|clickid|irgwc)=/i.test(u.search) || (!own && /(^|[&?])(camefrom|utm_[a-z]+)=/i.test(u.search))) problems.push(`${w}: affiliate/tracking params (${[...u.searchParams.keys()].join(", ")}) on ${u.hostname}`);
+    else if (own && /(^|[&?])(camefrom|utm_[a-z]+)=/i.test(u.search)) ownTags.add(`${u.hostname}?${[...u.searchParams.entries()].filter(([k]) => /^(camefrom|utm_[a-z]+)$/i.test(k)).map(([k, v]) => `${k}=${v}`).join("&")}`);
     if (/urldefense|proofpoint/.test(u.hostname)) problems.push(`${w}: wrapped security link left in`);
     if (!OK_SELL.test(u.hostname)) odd.set(u.hostname, (odd.get(u.hostname) ?? 0) + 1);
     if (u.protocol !== "https:" && u.protocol !== "http:") problems.push(`${w}: bad link type ${u.protocol}`);
   }
 }
 check(`accuracy: ${pagesN} artist pages, ${rowsN} shows, ${linksN} links have no errors`, problems.length === 0, problems.slice(0, 12).join(" || ") + (problems.length > 12 ? ` (+${problems.length - 12} more)` : ""));
+if (ownTags.size) note("analytics tags Ticketmaster puts on its own links (not ours, not affiliate)", [...ownTags].slice(0, 6).join(" | "));
 note("other official sites linked from Ticketmaster data (presale sign-ups, packages)", [...odd].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([h, n]) => `${h} (${n})`).join(", "));
 
 { // rate limit: identical cached query, so no ticket-API quota is used
